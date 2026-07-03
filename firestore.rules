@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownsEvent(eventId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/events/$(eventId)).data.ownerId == request.auth.uid;
+    }
+
+    function eventIsPublic(eventId) {
+      return get(/databases/$(database)/documents/events/$(eventId)).data.visibility in ['public', 'unlisted'];
+    }
+
+    match /users/{userId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /events/{eventId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow read: if ownsEvent(eventId) || resource.data.visibility in ['public', 'unlisted'];
+      allow update, delete: if ownsEvent(eventId);
+
+      match /photos/{photoId} {
+        allow read: if ownsEvent(eventId) || eventIsPublic(eventId);
+        allow create, update, delete: if ownsEvent(eventId);
+      }
+
+      match /guests/{guestId} {
+        allow read: if ownsEvent(eventId) || (signedIn() && request.auth.uid == guestId);
+        allow create: if eventIsPublic(eventId);
+        allow update: if ownsEvent(eventId) || (signedIn() && request.auth.uid == guestId);
+      }
+
+      match /orders/{orderId} {
+        allow read: if ownsEvent(eventId) || resource.data.guestId == request.auth.uid;
+        allow create: if eventIsPublic(eventId);
+        allow update, delete: if ownsEvent(eventId);
+      }
+    }
+  }
+}

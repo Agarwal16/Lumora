@@ -1,0 +1,31 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownsEvent(eventId) {
+      return signedIn()
+        && firestore.get(/databases/(default)/documents/events/$(eventId)).data.ownerId == request.auth.uid;
+    }
+
+    function eventIsPublic(eventId) {
+      return firestore.get(/databases/(default)/documents/events/$(eventId)).data.visibility in ['public', 'unlisted'];
+    }
+
+    match /events/{eventId}/photos/{photoId}/{fileName} {
+      allow read: if ownsEvent(eventId) || eventIsPublic(eventId);
+      allow write: if ownsEvent(eventId)
+        && request.resource.size < 25 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /events/{eventId}/guests/{guestId}/{fileName} {
+      allow read: if ownsEvent(eventId) || (signedIn() && request.auth.uid == guestId);
+      allow write: if eventIsPublic(eventId)
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}
