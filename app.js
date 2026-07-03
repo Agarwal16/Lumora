@@ -907,7 +907,7 @@ function appShell(content) {
     ? `<span class="pill ok" style="font-size: 10px; font-weight: 700; width: 100%; text-align: center; display: block; margin-top: 8px">● AI Face Match Active</span>`
     : isFaceApiLoading
       ? `<span class="pill warn" style="font-size: 10px; font-weight: 700; width: 100%; text-align: center; display: block; margin-top: 8px">○ Loading AI Models...</span>`
-      : `<span class="pill" style="font-size: 10px; font-weight: 700; width: 100%; text-align: center; display: block; margin-top: 8px">● Local Tag Mode</span>`;
+      : `<span class="pill" style="font-size: 10px; font-weight: 700; width: 100%; text-align: center; display: block; margin-top: 8px">● Smart Tag Matching</span>`;
 
   appRoot.innerHTML = `
     <div class="app-shell theme-${escapeHtml(workspace.theme)}" style="--workspace-accent:${escapeHtml(workspace.accent)}">
@@ -931,8 +931,8 @@ function appShell(content) {
         </nav>
         <div class="sidebar-card">
           <span class="status-dot"></span>
-          <strong>${hasFirebaseConfig ? "Firebase configured" : "Local production preview"}</strong>
-          <p>${hasFirebaseConfig ? "Synchronized to secure Cloud Firestore. Storage uploads active." : "All workflows run in-browser using local storage persistence."}</p>
+          <strong>${hasFirebaseConfig ? "Production sync active" : "Production setup pending"}</strong>
+          <p>${hasFirebaseConfig ? "Secure gallery data and media uploads are synchronized." : "Add Firebase credentials before deploying a live workspace."}</p>
           ${aiStatusHtml}
           ${hasFirebaseConfig && state.data.user ? `<button class="btn secondary" data-action="sign-out" style="width: 100%; min-height: 32px; font-size: 11px; margin-top: 8px; padding: 0">Sign Out</button>` : ""}
         </div>
@@ -1035,11 +1035,11 @@ function renderOverview() {
   const url = galleryUrl(event.id);
 
   appShell(`
-    <section class="split-grid" style="grid-template-columns: 1.2fr 0.8fr">
+    <section class="split-grid overview-layout">
       <!-- Left Panel: Event Info & Checklist -->
-      <div style="display: flex; flex-direction: column; gap: 20px">
-        <div class="hero-board" style="grid-template-columns: 1fr">
-          <div class="hero-copy">
+      <div class="overview-stack">
+        <div class="hero-board">
+          <div class="hero-copy event-hero-card">
             <div>
               <span class="pill gold">Active Event</span>
               <h2 style="margin-top: 8px">${escapeHtml(event.title)}</h2>
@@ -1048,6 +1048,13 @@ function renderOverview() {
             <div class="actions" style="margin-top: 20px">
               <button class="btn" data-route="studio">Upload & Curate Photos</button>
               <button class="btn secondary" data-intent="new-event">Switch / Create Event</button>
+            </div>
+          </div>
+          <div class="event-cover-card">
+            <img src="${escapeHtml(displayUrl(event.coverUrl))}" alt="">
+            <div>
+              <span class="pill gold">${escapeHtml(event.status)}</span>
+              <strong>${published}/${photos.length} photos live</strong>
             </div>
           </div>
         </div>
@@ -1066,13 +1073,13 @@ function renderOverview() {
       </div>
       
       <!-- Right Panel: Sharing link & QR Code -->
-      <div class="panel form-grid" style="align-content: start">
+      <div class="panel form-grid share-panel">
         <div class="section-head"><div><span class="eyebrow">Guest Link</span><h2>Share Gallery</h2></div></div>
-        <div style="display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 12px; background: var(--surface-2); border-radius: var(--radius); border: 1px solid var(--line)">
-          <img src="${escapeHtml(shareQrUrl(event.id))}" alt="QR code" style="width: 160px; height: 160px; border-radius: var(--radius-sm); border: 1px solid var(--line); padding: 8px; background: white">
-          <div style="text-align: center; width: 100%">
-            <strong style="display: block; font-size: 14px">Guest Scan QR Code</strong>
-            <p style="font-size: 12px; line-height: 1.4; color: var(--muted); margin: 6px 0 12px; word-break: break-all">${escapeHtml(url)}</p>
+        <div class="share-box">
+          <img src="${escapeHtml(shareQrUrl(event.id))}" alt="QR code">
+          <div>
+            <strong>Guest Scan QR Code</strong>
+            <p>${escapeHtml(url)}</p>
             <button class="btn secondary" data-copy="${escapeHtml(url)}" style="width: 100%; min-height: 36px; font-size: 12.5px">Copy Sharing Link</button>
           </div>
         </div>
@@ -1162,14 +1169,17 @@ function studioPhoto(photo) {
 function renderGuests() {
   const event = eventById();
   const guests = guestsFor(event?.id);
+  const isCompactViewport = window.matchMedia("(max-width: 1120px)").matches;
   
-  if (!state.activeGuestId && guests.length) {
+  if (!state.activeGuestId && guests.length && !isCompactViewport) {
     state.activeGuestId = guests[0].id;
   }
   const activeGuest = guests.find((g) => g.id === state.activeGuestId);
   
+  const hasActiveGuest = Boolean(activeGuest);
+  
   appShell(`
-    <section class="studio-layout">
+    <section class="studio-layout guest-registry-layout ${classIf(hasActiveGuest, "show-detail")}">
       <!-- Left Panel: Guest List -->
       <aside class="panel" style="display: flex; flex-direction: column; gap: 16px">
         <div class="section-head"><div><span class="eyebrow">Registry</span><h2>${guests.length} Registered Guests</h2></div></div>
@@ -1195,6 +1205,7 @@ function renderGuests() {
       <!-- Right Panel: Guest Details & Matches -->
       <section class="panel">
         ${activeGuest ? `
+          <button class="btn secondary mobile-only-back" data-action="clear-active-guest" style="display: none">← Back to Guests List</button>
           <div style="display: flex; flex-direction: column; gap: 24px">
             <!-- Guest Profile Header -->
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 20px">
@@ -1301,7 +1312,7 @@ function renderAuth() {
           <button class="btn gold" style="width: 100%; margin-top: 8px">${authMode === "login" ? "Sign In" : "Create Account"}</button>
         </form>
         <div class="auth-footer">
-          <p>Running in cloud-sync mode.<br><small>To run in local-only mode, clear your credentials in <span style="font-family: monospace">firebase-config.js</span>.</small></p>
+          <p>Secure studio access powered by Firebase Auth, Firestore, and Storage.</p>
         </div>
       </div>
     </div>
@@ -1402,7 +1413,7 @@ function galleryMatches(photos, guest, event) {
             <div class="photo-body">
               <strong>${escapeHtml(photo.title)}</strong>
               <textarea data-gallery-comment="${photo.id}" placeholder="Special instructions for photo selection..."></textarea>
-              <span class="muted" style="font-size: 11px; font-weight: 600">Free download request</span>
+              <span class="muted" style="font-size: 11px; font-weight: 600">Download request</span>
             </div>
           </article>
         `).join("") || empty("No published matches yet. Try another tag or ask the studio to publish more photos.")}
@@ -2114,13 +2125,19 @@ function bindEvents() {
         state.guestSession = null;
         saveState();
         render();
-        toast("Workspace reset to demo state");
+        toast("Workspace reset");
       }
     }
     
     if (target.dataset.selectGuest || target.closest("[data-select-guest]")) {
       const gId = target.dataset.selectGuest || target.closest("[data-select-guest]").dataset.selectGuest;
       state.activeGuestId = gId;
+      render();
+      return;
+    }
+
+    if (target.dataset.action === "clear-active-guest") {
+      state.activeGuestId = null;
       render();
       return;
     }

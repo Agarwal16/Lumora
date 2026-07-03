@@ -1,5 +1,4 @@
-// Replace these values with your Firebase web app config.
-// Keep this project on Firebase Spark plan to avoid paid services.
+// Replace these values with your production Firebase web app config.
 window.LUMORA_FIREBASE_CONFIG = {
   apiKey: "",
   authDomain: "",
